@@ -49,13 +49,40 @@
 <main>
   <h1>🌙 Sambung <span style="white-space:nowrap">Al-Qur'an</span> ⭐</h1>
 
-  <section id="start" class="card">
+  <section id="menu" class="card">
+    <p style="text-align:center;font-weight:bold;margin-top:0">Mau main apa hari ini?</p>
+    <button class="primary" id="m-sambung">🧩 Sambung Kata</button>
+    <button class="primary" id="m-susun">🔤 Susun Ayat</button>
+    <button class="primary" id="m-bintang">⭐ Bintangku</button>
+    <button class="primary" id="m-bantuan">❓ Cara Bermain</button>
+  </section>
+
+  <section id="mine" class="card hidden">
+    <h2 style="text-align:center;margin-top:0">⭐ Bintangku</h2>
+    <p id="mine-total" style="text-align:center;font-weight:bold"></p>
+    <ul id="mine-list" style="list-style:none;padding:0"></ul>
+    <button class="home">🏠 Menu</button>
+  </section>
+
+  <section id="help" class="card hidden">
+    <h2 style="text-align:center;margin-top:0">❓ Cara Bermain</h2>
+    <p><b>🧩 Sambung Kata:</b> baca potongan ayat, lalu pilih kata selanjutnya.</p>
+    <p><b>🔤 Susun Ayat:</b> ketuk kata satu per satu sesuai urutan ayat. Tanpa salah, dapat nilai.</p>
+    <p><b>⭐ Bintang:</b> makin banyak benar, makin banyak bintang. Sempurna dapat 🏅.</p>
+    <button class="home">🏠 Menu</button>
+  </section>
+
+  <section id="start" class="card hidden">
+    <h2 id="mode-title" style="text-align:center;margin-top:0"></h2>
     <p id="total" style="text-align:center;font-weight:bold;margin-top:0"></p>
     <label for="surah">Pilih surah</label>
     <select id="surah"></select>
+    <div id="level-box">
     <p style="margin-bottom:0"><label for="level">Pilih level</label></p>
     <select id="level"><option value="2">🐣 Mudah (2 pilihan)</option><option value="4">🦁 Biasa (4 pilihan)</option></select>
+    </div>
     <button class="primary" id="play">Mulai bermain</button>
+    <button class="home" style="margin-top:14px">🏠 Menu</button>
     <p id="message" role="status"></p>
     <p id="offline" style="text-align:center;font-size:.85rem" role="status"></p>
   </section>
@@ -64,7 +91,7 @@
     <div class="bar"><div id="bar"></div></div>
     <div class="meta"><span id="where"></span><span id="score"></span></div>
     <p class="arab" id="question" lang="ar"></p>
-    <p style="text-align:center">Kata apa selanjutnya?</p>
+    <p id="ask" style="text-align:center">Kata apa selanjutnya?</p>
     <div class="options" id="options" lang="ar"></div>
     <div id="answer" class="hidden" aria-live="polite">
       <p id="verdict" style="text-align:center;font-weight:bold"></p>
@@ -73,6 +100,7 @@
       <p id="meaning"></p>
       <button class="primary" id="next">Lanjut</button>
     </div>
+    <button class="home" style="margin-top:14px">🏠 Menu</button>
   </section>
 
   <section id="end" class="card hidden" style="text-align:center">
@@ -80,6 +108,7 @@
     <h2 id="result"></h2>
     <button class="primary" id="retry">🔁 Ulangi yang salah</button>
     <button class="primary" id="again">Main lagi</button>
+    <button class="home" style="margin-top:14px">🏠 Menu</button>
   </section>
   <p style="text-align:center;font-size:.8rem">Sumber teks dan terjemahan: equran.id</p>
 </main>
@@ -230,6 +259,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     player.play().catch(() => $('listen').textContent = '🔇 Audio perlu internet');
   };
   $('next').addEventListener('click', () => player.pause());
+  // layar permainan disembunyikan = audio berhenti
+  new MutationObserver(() => { if ($('game').classList.contains('hidden')) player.pause(); })
+    .observe($('game'), { attributes: true, attributeFilter: ['class'] });
 }
 </script>
 <script>
@@ -273,6 +305,83 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     show('game'); render();
   };
   collection();
+}
+</script>
+<script>
+{
+  let mode = 'sambung';
+  show = id => ['menu','mine','help','start','game','end'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  const open = m => {
+    mode = m;
+    $('mode-title').textContent = m === 'susun' ? '🔤 Susun Ayat' : '🧩 Sambung Kata';
+    $('level-box').classList.toggle('hidden', m === 'susun');
+    show('start');
+  };
+  $('m-sambung').onclick = () => open('sambung');
+  $('m-susun').onclick = () => open('susun');
+  $('m-bantuan').onclick = () => show('help');
+  $('m-bintang').onclick = () => {
+    $('mine-total').textContent = $('total').textContent;
+    const got = [...$('surah').options].filter(o => o.text.includes('⭐'));
+    $('mine-list').replaceChildren(...(got.length ? got.map(o => o.text) : ['Belum ada bintang. Ayo main!'])
+      .map(t => Object.assign(document.createElement('li'), { textContent: t })));
+    show('mine');
+  };
+  let armed = null;
+  const quit = document.querySelector('#game .home');
+  const disarm = () => { clearTimeout(armed); armed = null; quit.textContent = '🏠 Menu'; };
+  document.querySelectorAll('.home').forEach(b => b.onclick = () => {
+    if (b === quit && !armed) {
+      quit.textContent = 'Mau keluar? Ketuk sekali lagi';
+      armed = setTimeout(disarm, 3000);
+      return;
+    }
+    disarm();
+    show('menu');
+  });
+  $('next').addEventListener('click', disarm);
+
+  const normal = render;
+  render = () => {
+    normal();
+    const box = $('options'), arrange = mode === 'susun';
+    box.style.cssText = arrange ? 'display:flex;flex-wrap:wrap;justify-content:center' : '';
+    $('ask').textContent = arrange ? 'Ketuk kata sesuai urutan ayat' : 'Kata apa selanjutnya?';
+    if (!arrange) return;
+    const q = questions[index], target = q.ayah.w;
+    let placed = 0, clean = true;
+    $('question').textContent = '……';
+    const size = Math.ceil(target.length / Math.ceil(target.length / 5));
+    const group = () => {
+      const part = target.slice(placed, placed + size);
+      const order = shuffle([...part]);
+      if (order.join(' ') === part.join(' ')) order.reverse();
+      box.replaceChildren(...order.map(tile));
+    };
+    const tile = word => {
+      const b = document.createElement('button');
+      b.textContent = word;
+      b.style.width = 'auto';
+      b.onclick = () => {
+        if (word !== target[placed]) {
+          clean = false;
+          b.classList.add('wrong');
+          setTimeout(() => b.classList.remove('wrong'), 600);
+          return;
+        }
+        b.remove();
+        placed++;
+        $('question').textContent = target.slice(0, placed).join(' ') + (placed < target.length ? ' ……' : '');
+        if (placed < target.length && placed % size === 0) group();
+        if (placed === target.length) {
+          choose(document.createElement('button'), clean ? q.correct : '');
+          $('verdict').textContent = clean ? '🎉 Hebat! Susunannya tepat!' : '💪 Selesai! Coba lagi tanpa salah, ya.';
+        }
+      };
+      return b;
+    };
+    group();
+  };
 }
 </script>
 </body>
