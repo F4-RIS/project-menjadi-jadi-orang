@@ -1,4 +1,4 @@
-const CACHE = 'sambung-alquran-v7';
+const CACHE = 'sambung-alquran-v9';
 const FONT = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap';
 // Al-Fatihah dan Juz 30
 const SURAHS = [1, ...Array.from({ length: 37 }, (_, i) => 78 + i)];
@@ -14,8 +14,24 @@ self.addEventListener('install', event => event.waitUntil((async () => {
 
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
-// Ambil dari simpanan dulu, baru dari internet
 self.addEventListener('fetch', event => {
-  event.respondWith(caches.match(event.request, { ignoreVary: true })
-    .then(hit => hit || fetch(event.request)));
+  const request = event.request;
+  // Halaman game: ambil yang terbaru dari internet, pakai simpanan kalau offline
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const fresh = await fetch(request.url, { cache: 'no-cache', signal: AbortSignal.timeout(5000) });
+        if (!fresh.ok) throw new Error(fresh.status);
+        await cache.put('./', fresh.clone());
+        return fresh;
+      } catch (e) {
+        return (await cache.match('./')) || Response.error();
+      }
+    })());
+    return;
+  }
+  // Ayat dan huruf: ambil dari simpanan dulu, baru dari internet
+  event.respondWith(caches.match(request, { ignoreVary: true })
+    .then(hit => hit || fetch(request)));
 });

@@ -341,6 +341,32 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   });
   $('next').addEventListener('click', disarm);
 
+  // Tombol kembali bawaan HP: kembali ke menu dulu, tidak langsung keluar
+  const plainShow = show;
+  let screen = 'menu';
+  const depth = () => (history.state && history.state.d) || 0;
+  const ensure = d => { while (depth() < d) history.pushState({ d: depth() + 1 }, ''); };
+  const rewind = () => { if (depth() > 0) history.go(-depth()); };
+  show = id => {
+    screen = id;
+    plainShow(id);
+    if (id === 'menu') rewind();
+    else ensure(id === 'game' ? 2 : 1);
+  };
+  window.addEventListener('popstate', () => {
+    if (screen === 'game' && depth() === 1 && !armed) {
+      quit.textContent = 'Mau keluar? Tekan kembali sekali lagi';
+      armed = setTimeout(disarm, 3000);
+      return;
+    }
+    disarm();
+    screen = 'menu';
+    plainShow('menu');
+    rewind();
+  });
+  $('game').addEventListener('click', () => { if (screen === 'game') ensure(2); });
+  rewind();
+
   const normal = render;
   render = () => {
     normal();
