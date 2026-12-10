@@ -93,6 +93,24 @@
 <style>
   #cards .meaning { font-size:.8rem; font-weight:normal; line-height:1.3; }
 </style>
+<style>
+  #play, #read { display:none !important; }
+  #cards .open { display:none; margin-top:6px; width:100%; background:#ffd000; color:#1f2a24; border-radius:16px; padding:8px; font-size:1.1rem; box-shadow:0 4px 0 #b99400; }
+  #cards button[aria-pressed="true"] .open { display:block; }
+  #cards { max-height:55vh; }
+</style>
+<style>
+  #total, #hello { display:none; }
+  #cards { max-height:none; overflow:visible; }
+  .card button.back { display:block; width:auto; margin:0 0 10px !important; padding:6px 14px; font-size:.95rem; }
+  #level { display:none; }
+  #levels { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  #levels button, #tiers button { display:flex; flex-direction:column; align-items:center; line-height:1.3; }
+  #levels button span, #tiers button span { font-size:1.8rem; }
+  #levels button[aria-pressed="true"] { background:#13783f; border-color:#13783f; color:#fff; }
+  .arab { font-size:2.5rem; }
+  .options button { font-size:2.3rem; }
+</style>
 </head>
 <body>
 <main>
@@ -136,14 +154,17 @@
     <p id="hello">🧒 Ayo, pilih surah kesukaanmu!</p>
     <select id="surah" class="hidden"></select>
     <div id="tiers">
-      <button type="button" data-tier="pemula">🐣 Pemula</button>
-      <button type="button" data-tier="menengah">🐥 Menengah</button>
-      <button type="button" data-tier="hebat">🦅 Hebat</button>
+      <button type="button" data-tier="pemula"><span>🐣</span>Pemula</button>
+      <button type="button" data-tier="menengah"><span>🐥</span>Menengah</button>
+      <button type="button" data-tier="hebat"><span>🦅</span>Hebat</button>
     </div>
     <p id="empty" class="hidden" style="text-align:center">Belum ada surah di tingkat ini.</p>
     <div id="cards"></div>
     <div id="level-box">
-    <p style="margin-bottom:0"><label for="level">Pilih level</label></p>
+    <div id="levels">
+      <button type="button" data-level="2"><span>🐣</span>Mudah</button>
+      <button type="button" data-level="4"><span>🦁</span>Biasa</button>
+    </div>
     <select id="level"><option value="2">🐣 Mudah (2 pilihan)</option><option value="4">🦁 Biasa (4 pilihan)</option></select>
     </div>
     <button class="primary" id="play">Mulai bermain</button>
@@ -626,7 +647,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
         part('num', o.value),
         part('name', o.text.replace(/^\d+\. /, '').replace(/[🏅⭐]/gu, '').trim()),
         part('meaning', arti[o.value][1]),
-        part('stars', (stars === 3 ? '🏅 ' : '') + '⭐'.repeat(stars) + '☆'.repeat(3 - stars)));
+        part('stars', (stars === 3 ? '🏅 ' : '') + '⭐'.repeat(stars) + '☆'.repeat(3 - stars)),
+        part('open', '▶ Buka'));
       card.onclick = () => { select.value = o.value; mark(); };
       return card;
     }));
@@ -662,6 +684,37 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   new MutationObserver(() => { tier = tierOf(Number($('surah').value)); apply(); })
     .observe(box, { childList: true });
   apply();
+}
+</script>
+<script>
+{
+  // level dipilih dulu, baru surahnya
+  $('start').insertBefore($('level-box'), $('tiers'));
+  $('cards').addEventListener('click', e => {
+    if (!e.target.classList.contains('open')) return;
+    ($('read').classList.contains('hidden') ? $('play') : $('read')).click();
+  });
+}
+</script>
+<script>
+{
+  // tombol Menu kecil di bagian atas
+  ['mine', 'help', 'learn', 'start', 'game'].forEach(id => {
+    const back = $(id).querySelector('.home');
+    back.classList.add('back');
+    $(id).prepend(back);
+  });
+  const buttons = [...$('levels').children];
+  const mark = () => buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.level === $('level').value));
+  buttons.forEach(b => b.onclick = () => { $('level').value = b.dataset.level; mark(); });
+  mark();
+  ['start', 'game', 'learn'].forEach(id => new MutationObserver(() => {
+    const hidden = $(id).classList.contains('hidden');
+    if ($(id).dataset.was !== String(hidden)) {
+      $(id).dataset.was = hidden;
+      if (!hidden) window.scrollTo(0, 0);
+    }
+  }).observe($(id), { attributes: true, attributeFilter: ['class'] }));
 }
 </script>
 </body>
