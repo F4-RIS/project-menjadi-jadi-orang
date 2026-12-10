@@ -50,6 +50,7 @@
   <h1>🌙 Sambung <span style="white-space:nowrap">Al-Qur'an</span> ⭐</h1>
 
   <section id="start" class="card">
+    <p id="total" style="text-align:center;font-weight:bold;margin-top:0"></p>
     <label for="surah">Pilih surah</label>
     <select id="surah"></select>
     <p style="margin-bottom:0"><label for="level">Pilih level</label></p>
@@ -77,6 +78,7 @@
   <section id="end" class="card hidden" style="text-align:center">
     <p id="stars"></p>
     <h2 id="result"></h2>
+    <button class="primary" id="retry">🔁 Ulangi yang salah</button>
     <button class="primary" id="again">Main lagi</button>
   </section>
   <p style="text-align:center;font-size:.8rem">Sumber teks dan terjemahan: equran.id</p>
@@ -228,6 +230,49 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     player.play().catch(() => $('listen').textContent = '🔇 Audio perlu internet');
   };
   $('next').addEventListener('click', () => player.pause());
+}
+</script>
+<script>
+{
+  const KEY = 'sambung-alquran-bintang';
+  let saved = {}, wrong = [], retrying = false;
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  const names = [...$('surah').options].map(o => o.text);
+  const collection = () => {
+    [...$('surah').options].forEach((o, i) => {
+      const n = saved[o.value] || 0;
+      o.text = names[i] + (n === 3 ? ' 🏅' : '') + (n ? ' ' + '⭐'.repeat(n) : '');
+    });
+    const total = Object.values(saved).reduce((a, b) => a + b, 0);
+    $('total').textContent = `Koleksiku: ⭐ ${total} dari ${names.length * 3}`;
+  };
+  const answered = choose;
+  choose = (button, word) => {
+    if (word !== questions[index].correct) wrong.push(questions[index]);
+    answered(button, word);
+  };
+  $('play').addEventListener('click', () => { wrong = []; retrying = false; });
+  $('next').addEventListener('click', () => {
+    if (index < questions.length) return;
+    if (retrying) {
+      $('stars').textContent = wrong.length ? '💪' : '🎉';
+    } else if (score > 0) {
+      const id = $('surah').value;
+      saved[id] = Math.max(saved[id] || 0, $('stars').textContent.length);
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+      collection();
+    } else {
+      $('stars').textContent = '💪';
+    }
+    $('retry').textContent = `🔁 Ulangi yang salah (${wrong.length})`;
+    $('retry').classList.toggle('hidden', !wrong.length);
+  });
+  $('retry').onclick = () => {
+    questions = shuffle(wrong).map(q => ({ ...q, options: shuffle([...q.options]) }));
+    wrong = []; retrying = true; index = 0; score = 0;
+    show('game'); render();
+  };
+  collection();
 }
 </script>
 </body>

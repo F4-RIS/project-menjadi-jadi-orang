@@ -1,4 +1,4 @@
-const CACHE = 'sambung-alquran-v4';
+const CACHE = 'sambung-alquran-v5';
 const FONT = 'https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap';
 // Al-Fatihah dan Juz 30
 const SURAHS = [1, ...Array.from({ length: 37 }, (_, i) => 78 + i)];
