@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sambung Al-Qur'an</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f5f1e6; --card:#fffdf7; --ink:#1f2a24; --green:#1f6f50; --red:#b3402f; --line:#ddd5c0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; line-height:1.5; }
+  main { max-width:640px; margin:0 auto; padding:24px 16px; }
+  h1 { text-align:center; color:var(--green); margin:0 0 16px; font-size:1.6rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .arab { font-family:'Amiri Quran','Amiri',serif; direction:rtl; text-align:center; font-size:2rem; line-height:2.4; }
+  select, button { font:inherit; border-radius:10px; border:1px solid var(--line); padding:12px; width:100%; background:#fff; color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--green); border-color:var(--green); color:#fff; margin-top:12px; }
+  button:disabled { cursor:default; }
+  .options { display:grid; grid-template-columns:1fr 1fr; gap:10px; direction:rtl; }
+  .options button { font-family:'Amiri Quran','Amiri',serif; font-size:1.7rem; line-height:2; }
+  .options button.right { background:var(--green); color:#fff; }
+  .options button.wrong { background:var(--red); color:#fff; }
+  .meta { display:flex; justify-content:space-between; font-size:.9rem; margin-bottom:8px; }
+  .hidden { display:none; }
+  #message { text-align:center; }
+</style>
+<style>
+  body { background:linear-gradient(#bfe8ff,#fff4c2) fixed; font-family:'Comic Sans MS','Chalkboard SE',ui-rounded,system-ui,sans-serif; }
+  h1 { color:#6a2fb5; font-size:1.8rem; }
+  .card { border:4px solid #ffb703; border-radius:28px; box-shadow:0 8px 0 #e69500; background:#fff; }
+  select, button { border-radius:18px; border-width:3px; font-weight:bold; }
+  button.primary { background:#13783f; border-color:#13783f; box-shadow:0 5px 0 #0b4d28; font-size:1.2rem; }
+  .options { gap:14px; }
+  .options button { font-weight:normal; font-size:2rem; box-shadow:0 5px 0 #0003; }
+  .options button:nth-child(1) { background:#ffd6e0; border-color:#f06292; }
+  .options button:nth-child(2) { background:#d4f0ff; border-color:#3aa8e0; }
+  .options button:nth-child(3) { background:#e2f8c9; border-color:#7cb342; }
+  .options button:nth-child(4) { background:#ecdcff; border-color:#9c6ade; }
+  .options button.right { background:#13783f; border-color:#0b4d28; color:#fff; animation:pop .5s; }
+  .options button.wrong { background:#c0392b; border-color:#8e2a20; color:#fff; }
+  .bar { height:14px; background:#eee; border-radius:9px; overflow:hidden; margin-bottom:8px; }
+  .bar div { height:100%; width:0; background:#ff8c42; transition:width .3s; }
+  #stars { font-size:2.2rem; margin:0; }
+  @keyframes pop { 50% { transform:scale(1.12); } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🌙 Sambung <span style="white-space:nowrap">Al-Qur'an</span> ⭐</h1>
+
+  <section id="start" class="card">
+    <label for="surah">Pilih surah</label>
+    <select id="surah"></select>
+    <p style="margin-bottom:0"><label for="level">Pilih level</label></p>
+    <select id="level"><option value="2">🐣 Mudah (2 pilihan)</option><option value="4">🦁 Biasa (4 pilihan)</option></select>
+    <button class="primary" id="play">Mulai bermain</button>
+    <p id="message" role="status"></p>
+    <p id="offline" style="text-align:center;font-size:.85rem" role="status"></p>
+  </section>
+
+  <section id="game" class="card hidden">
+    <div class="bar"><div id="bar"></div></div>
+    <div class="meta"><span id="where"></span><span id="score"></span></div>
+    <p class="arab" id="question" lang="ar"></p>
+    <p style="text-align:center">Kata apa selanjutnya?</p>
+    <div class="options" id="options" lang="ar"></div>
+    <div id="answer" class="hidden" aria-live="polite">
+      <p id="verdict" style="text-align:center;font-weight:bold"></p>
+      <p class="arab" id="full" lang="ar"></p>
+      <button id="listen">🔊 Dengarkan ayat</button>
+      <p id="meaning"></p>
+      <button class="primary" id="next">Lanjut</button>
+    </div>
+  </section>
+
+  <section id="end" class="card hidden" style="text-align:center">
+    <p id="stars"></p>
+    <h2 id="result"></h2>
+    <button class="primary" id="again">Main lagi</button>
+  </section>
+  <p style="text-align:center;font-size:.8rem">Sumber teks dan terjemahan: equran.id</p>
+</main>
+
+<script>
+const API = 'https://equran.id/api/v2/surat/';
+// Al-Fatihah dan Juz 30
+const SURAHS = [[1,'Al-Fatihah']].concat(
+  ("An-Naba',An-Nazi'at,'Abasa,At-Takwir,Al-Infitar,Al-Mutaffifin,Al-Insyiqaq,Al-Buruj,At-Tariq,Al-A'la," +
+   "Al-Gasyiyah,Al-Fajr,Al-Balad,Asy-Syams,Al-Lail,Ad-Duha,Asy-Syarh,At-Tin,Al-'Alaq,Al-Qadr,Al-Bayyinah," +
+   "Az-Zalzalah,Al-'Adiyat,Al-Qari'ah,At-Takasur,Al-'Asr,Al-Humazah,Al-Fil,Quraisy,Al-Ma'un,Al-Kausar," +
+   "Al-Kafirun,An-Nasr,Al-Lahab,Al-Ikhlas,Al-Falaq,An-Nas").split(',').map((n,i) => [78+i, n]));
+
+const $ = id => document.getElementById(id);
+const shuffle = a => { for (let i=a.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+// Huruf dasar saja, agar pilihan jawaban tidak hanya beda harakat
+const base = w => w.replace(/[^\u0621-\u064A\u0671]/g, '');
+
+// Pecah ayat jadi kata; tanda waqaf yang berdiri sendiri ikut kata sebelumnya
+function words(text) {
+  const out = [];
+  for (const t of text.trim().split(/\s+/)) {
+    if (base(t)) out.push(t);
+    else if (out.length) out[out.length-1] += ' ' + t;
+  }
+  return out;
+}
+
+function makeQuestions(ayat, max = 10) {
+  const list = ayat.map(a => ({ ...a, w: words(a.teksArab) }));
+  const pool = new Map();
+  list.forEach(a => a.w.forEach(w => pool.set(base(w), w)));
+  return shuffle(list.filter(a => a.w.length > 1)).slice(0, max).map(a => {
+    const min = a.w.length > 2 ? 2 : 1;
+    const cut = min + Math.floor(Math.random() * (a.w.length - min));
+    const correct = a.w[cut];
+    const others = shuffle([...pool].filter(([k]) => k !== base(correct)).map(([,w]) => w)).slice(0, Number($('level').value || 4) - 1);
+    return { ayah: a, cut, correct, options: shuffle([correct, ...others]) };
+  });
+}
+
+let questions = [], index = 0, score = 0, surahName = '';
+
+function show(id) { ['start','game','end'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+
+function render() {
+  const q = questions[index];
+  $('where').textContent = `${surahName} ayat ${q.ayah.nomorAyat}`;
+  $('score').textContent = `Soal ${index+1}/${questions.length} · Benar ${score}`;
+  $('question').textContent = q.ayah.w.slice(0, q.cut).join(' ') + ' ……';
+  $('answer').classList.add('hidden');
+  $('options').replaceChildren(...q.options.map(word => {
+    const b = document.createElement('button');
+    b.textContent = word;
+    b.onclick = () => choose(b, word);
+    return b;
+  }));
+}
+
+function choose(button, word) {
+  const q = questions[index], ok = word === q.correct;
+  if (ok) score++;
+  [...$('options').children].forEach(b => {
+    b.disabled = true;
+    if (b.textContent === q.correct) b.classList.add('right');
+  });
+  if (!ok) button.classList.add('wrong');
+  $('score').textContent = `Soal ${index+1}/${questions.length} · Benar ${score}`;
+  $('verdict').textContent = ok ? 'Benar, masyaAllah!' : 'Belum tepat, coba ingat lagi.';
+  $('full').textContent = q.ayah.teksArab;
+  $('meaning').textContent = q.ayah.teksIndonesia || '';
+  $('answer').classList.remove('hidden');
+}
+
+$('surah').replaceChildren(...SURAHS.map(([n,name]) => new Option(`${n}. ${name}`, n)));
+$('surah').value = 114;
+
+$('play').onclick = async () => {
+  $('play').disabled = true;
+  $('message').textContent = 'Memuat ayat…';
+  try {
+    const res = await fetch(API + $('surah').value);
+    if (!res.ok) throw new Error(res.status);
+    const { data } = await res.json();
+    surahName = data.namaLatin;
+    questions = makeQuestions(data.ayat);
+    index = 0; score = 0;
+    $('message').textContent = '';
+    show('game'); render();
+  } catch (e) {
+    $('message').textContent = 'Gagal memuat ayat. Periksa koneksi internet lalu coba lagi.';
+  }
+  $('play').disabled = false;
+};
+
+$('next').onclick = () => {
+  if (++index < questions.length) return render();
+  $('result').textContent = `Selesai! ${score} dari ${questions.length} benar.`;
+  show('end');
+};
+$('again').onclick = () => show('start');
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const status = $('offline');
+  status.textContent = 'Menyimpan ayat untuk mode offline…';
+  const failed = () => status.textContent = 'Mode offline belum siap. Muat ulang saat internet stabil.';
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const watch = w => w && w.addEventListener('statechange', () => { if (w.state === 'redundant' && !reg.active) failed(); });
+    watch(reg.installing);
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+  }).catch(failed);
+  navigator.serviceWorker.ready.then(() => status.textContent = '✓ Siap dimainkan offline');
+}
+</script>
+<script>
+{
+  const plainRender = render, plainChoose = choose;
+  const progress = done => $('bar').style.width = (100 * done / questions.length) + '%';
+  const tally = () => $('score').textContent = `⭐ ${score}  ·  ${index+1}/${questions.length}`;
+  render = () => { plainRender(); tally(); progress(index); };
+  choose = (button, word) => {
+    plainChoose(button, word); tally(); progress(index+1);
+    $('verdict').textContent = word === questions[index].correct ? '🎉 Hebat! MasyaAllah!' : '💪 Hampir! Yang hijau jawabannya.';
+  };
+  $('next').addEventListener('click', () => {
+    if (index < questions.length) return;
+    const part = score / questions.length;
+    $('stars').textContent = '⭐'.repeat(part === 1 ? 3 : part >= .6 ? 2 : 1);
+    $('result').textContent = (part === 1 ? 'Luar biasa! ' : part >= .6 ? 'Bagus sekali! ' : 'Ayo coba lagi! ') + `${score} dari ${questions.length} benar.`;
+  });
+}
+</script>
+<script>
+{
+  const player = new Audio();
+  const shown = render, answered = choose;
+  render = () => { player.pause(); shown(); };
+  choose = (button, word) => {
+    answered(button, word);
+    const files = questions[index].ayah.audio || {};
+    const src = files['05'] || Object.values(files)[0];
+    $('listen').classList.toggle('hidden', !src);
+    $('listen').textContent = '🔊 Dengarkan ayat';
+    if (src) player.src = src;
+  };
+  $('listen').onclick = () => {
+    player.currentTime = 0;
+    player.play().catch(() => $('listen').textContent = '🔇 Audio perlu internet');
+  };
+  $('next').addEventListener('click', () => player.pause());
+}
+</script>
+</body>
+</html>
