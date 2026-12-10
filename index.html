@@ -54,6 +54,11 @@
   #m-bantuan { background:#ecdcff; border-color:#9c6ade; }
   #learn-list > div { border-bottom:3px dashed #ffd27a; padding:12px 0; }
 </style>
+<style>
+  .options button.picked { outline:5px solid #6a2fb5; outline-offset:2px; position:relative; }
+  .options button.picked::after { content:'✔'; position:absolute; top:2px; left:8px; font-size:1.1rem; line-height:1.4; color:#6a2fb5; }
+  #confirm:disabled { opacity:.45; }
+</style>
 </head>
 <body>
 <main>
@@ -85,8 +90,8 @@
   <section id="help" class="card hidden">
     <h2 style="text-align:center;margin-top:0">❓ Cara Bermain</h2>
     <p><b>📖 Belajar Dulu:</b> baca dan dengarkan ayatnya sebelum bermain.</p>
-    <p><b>🧩 Sambung Kata:</b> baca potongan ayat, lalu pilih kata selanjutnya.</p>
-    <p><b>🔤 Susun Ayat:</b> ketuk kata satu per satu sesuai urutan ayat. Tanpa salah, dapat nilai.</p>
+    <p><b>🧩 Sambung Kata:</b> baca potongan ayat, lalu pilih kata selanjutnya, lalu tekan <b>✅ Jawab</b>.</p>
+    <p><b>🔤 Susun Ayat:</b> ketuk kata satu per satu sesuai urutan ayat. Boleh salah 1 kali per ayat.</p>
     <p><b>⭐ Bintang:</b> makin banyak benar, makin banyak bintang. Sempurna dapat 🏅.</p>
     <button class="home">🏠 Menu</button>
   </section>
@@ -113,6 +118,7 @@
     <p class="arab" id="question" lang="ar"></p>
     <p id="ask" style="text-align:center">Kata apa selanjutnya?</p>
     <div class="options" id="options" lang="ar"></div>
+    <button class="primary hidden" id="confirm">✅ Jawab</button>
     <div id="answer" class="hidden" aria-live="polite">
       <p id="verdict" style="text-align:center;font-weight:bold"></p>
       <p class="arab" id="full" lang="ar"></p>
@@ -395,7 +401,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     $('ask').textContent = arrange ? 'Ketuk kata sesuai urutan ayat' : 'Kata apa selanjutnya?';
     if (!arrange) return;
     const q = questions[index], target = q.ayah.w;
-    let placed = 0, clean = true;
+    let placed = 0, mistakes = 0;
     $('question').textContent = '……';
     const size = Math.ceil(target.length / Math.ceil(target.length / 5));
     const group = () => {
@@ -410,7 +416,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       b.style.width = 'auto';
       b.onclick = () => {
         if (word !== target[placed]) {
-          clean = false;
+          mistakes++;
           b.classList.add('wrong');
           setTimeout(() => b.classList.remove('wrong'), 600);
           return;
@@ -420,8 +426,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
         $('question').textContent = target.slice(0, placed).join(' ') + (placed < target.length ? ' ……' : '');
         if (placed < target.length && placed % size === 0) group();
         if (placed === target.length) {
+          const clean = mistakes <= 1;
           choose(document.createElement('button'), clean ? q.correct : '');
-          $('verdict').textContent = clean ? '🎉 Hebat! Susunannya tepat!' : '💪 Selesai! Coba lagi tanpa salah, ya.';
+          $('verdict').textContent = clean ? '🎉 Hebat! Susunannya tepat!' : '💪 Selesai! Coba lagi, ya.';
         }
       };
       return b;
@@ -491,6 +498,32 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   $('learn-play').onclick = () => { $('m-sambung').click(); };
   new MutationObserver(() => { if ($('learn').classList.contains('hidden')) player.pause(); })
     .observe($('learn'), { attributes: true, attributeFilter: ['class'] });
+}
+</script>
+<script>
+{
+  const drawn = render, answered = choose;
+  let picked = null;
+  render = () => {
+    drawn();
+    picked = null;
+    const arrange = $('ask').textContent !== 'Kata apa selanjutnya?';
+    $('confirm').classList.toggle('hidden', arrange);
+    $('confirm').disabled = true;
+    if (arrange) return;
+    [...$('options').children].forEach(b => b.onclick = () => {
+      if (picked) picked.classList.remove('picked');
+      picked = b;
+      b.classList.add('picked');
+      $('confirm').disabled = false;
+    });
+  };
+  choose = (button, word) => {
+    $('confirm').classList.add('hidden');
+    button.classList.remove('picked');
+    answered(button, word);
+  };
+  $('confirm').onclick = () => { if (picked) choose(picked, picked.textContent); };
 }
 </script>
 </body>
