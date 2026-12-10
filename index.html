@@ -26,7 +26,7 @@
 </style>
 <style>
   body { background:linear-gradient(#bfe8ff,#fff4c2) fixed; font-family:'Comic Sans MS','Chalkboard SE',ui-rounded,system-ui,sans-serif; }
-  h1 { color:#6a2fb5; font-size:1.8rem; }
+  h1 { color:#6a2fb5; font-size:clamp(1.3rem,6vw,1.8rem); }
   .card { border:4px solid #ffb703; border-radius:28px; box-shadow:0 8px 0 #e69500; background:#fff; }
   select, button { border-radius:18px; border-width:3px; font-weight:bold; }
   button.primary { background:#13783f; border-color:#13783f; box-shadow:0 5px 0 #0b4d28; font-size:1.2rem; }
@@ -44,6 +44,16 @@
   @keyframes pop { 50% { transform:scale(1.12); } }
   @media (prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important; } }
 </style>
+<style>
+  #menu button { display:flex; align-items:center; gap:16px; font-size:1.25rem; padding:14px 18px; margin-top:14px; color:#1f2a24; box-shadow:0 5px 0 #0003; }
+  #menu button span { font-size:2.4rem; line-height:1; }
+  #m-belajar { background:#d4f0ff; border-color:#3aa8e0; }
+  #m-sambung { background:#ffd6e0; border-color:#f06292; }
+  #m-susun { background:#e2f8c9; border-color:#7cb342; }
+  #m-bintang { background:#ffefb0; border-color:#f0b400; }
+  #m-bantuan { background:#ecdcff; border-color:#9c6ade; }
+  #learn-list > div { border-bottom:3px dashed #ffd27a; padding:12px 0; }
+</style>
 </head>
 <body>
 <main>
@@ -51,10 +61,11 @@
 
   <section id="menu" class="card">
     <p style="text-align:center;font-weight:bold;margin-top:0">Mau main apa hari ini?</p>
-    <button class="primary" id="m-sambung">🧩 Sambung Kata</button>
-    <button class="primary" id="m-susun">🔤 Susun Ayat</button>
-    <button class="primary" id="m-bintang">⭐ Bintangku</button>
-    <button class="primary" id="m-bantuan">❓ Cara Bermain</button>
+    <button id="m-belajar"><span>📖</span> Belajar Dulu</button>
+    <button id="m-sambung"><span>🧩</span> Sambung Kata</button>
+    <button id="m-susun"><span>🔤</span> Susun Ayat</button>
+    <button id="m-bintang"><span>⭐</span> Bintangku</button>
+    <button id="m-bantuan"><span>❓</span> Cara Bermain</button>
   </section>
 
   <section id="mine" class="card hidden">
@@ -64,8 +75,16 @@
     <button class="home">🏠 Menu</button>
   </section>
 
+  <section id="learn" class="card hidden">
+    <h2 id="learn-title" style="text-align:center;margin-top:0"></h2>
+    <div id="learn-list"></div>
+    <button class="primary" id="learn-play">🧩 Sekarang ayo main!</button>
+    <button class="home" style="margin-top:14px">🏠 Menu</button>
+  </section>
+
   <section id="help" class="card hidden">
     <h2 style="text-align:center;margin-top:0">❓ Cara Bermain</h2>
+    <p><b>📖 Belajar Dulu:</b> baca dan dengarkan ayatnya sebelum bermain.</p>
     <p><b>🧩 Sambung Kata:</b> baca potongan ayat, lalu pilih kata selanjutnya.</p>
     <p><b>🔤 Susun Ayat:</b> ketuk kata satu per satu sesuai urutan ayat. Tanpa salah, dapat nilai.</p>
     <p><b>⭐ Bintang:</b> makin banyak benar, makin banyak bintang. Sempurna dapat 🏅.</p>
@@ -82,6 +101,7 @@
     <select id="level"><option value="2">🐣 Mudah (2 pilihan)</option><option value="4">🦁 Biasa (4 pilihan)</option></select>
     </div>
     <button class="primary" id="play">Mulai bermain</button>
+    <button class="primary hidden" id="read">Mulai belajar</button>
     <button class="home" style="margin-top:14px">🏠 Menu</button>
     <p id="message" role="status"></p>
     <p id="offline" style="text-align:center;font-size:.85rem" role="status"></p>
@@ -310,7 +330,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 <script>
 {
   let mode = 'sambung';
-  show = id => ['menu','mine','help','start','game','end'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  show = id => ['menu','mine','help','learn','start','game','end'].forEach(s => $(s).classList.toggle('hidden', s !== id));
   const open = m => {
     mode = m;
     $('mode-title').textContent = m === 'susun' ? '🔤 Susun Ayat' : '🧩 Sambung Kata';
@@ -408,6 +428,69 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     };
     group();
   };
+}
+</script>
+<script>
+{
+  const load = async id => {
+    const res = await fetch(API + id);
+    if (!res.ok) throw new Error(res.status);
+    const { data } = await res.json();
+    return [data.namaLatin, data.ayat];
+  };
+  const player = new Audio();
+  const el = (tag, props) => Object.assign(document.createElement(tag), props);
+  const title = $('mode-title');
+  let learning = false;
+  const setMode = on => {
+    learning = on;
+    $('play').classList.toggle('hidden', on);
+    $('read').classList.toggle('hidden', !on);
+    $('message').textContent = '';
+  };
+  $('m-belajar').onclick = () => {
+    setMode(true);
+    title.textContent = '📖 Belajar Dulu';
+    $('level-box').classList.add('hidden');
+    show('start');
+  };
+  ['m-sambung', 'm-susun'].forEach(id => $(id).addEventListener('click', () => setMode(false)));
+  $('read').onclick = async () => {
+    $('read').disabled = true;
+    $('message').textContent = 'Memuat ayat…';
+    try {
+      const [name, ayat] = await load($('surah').value);
+      if (learning && !$('start').classList.contains('hidden')) {
+        $('learn-title').textContent = '📖 ' + name;
+        $('learn-list').replaceChildren(...ayat.map(a => {
+          const row = el('div', {});
+          row.append(
+            el('small', { textContent: 'Ayat ' + a.nomorAyat }),
+            el('p', { className: 'arab', lang: 'ar', textContent: a.teksArab }),
+            el('p', { textContent: a.teksIndonesia || '' }));
+          const src = a.audio && (a.audio['05'] || Object.values(a.audio)[0]);
+          if (src) {
+            const b = el('button', { textContent: '🔊 Dengarkan' });
+            b.onclick = () => {
+              player.src = src;
+              player.play().catch(() => b.textContent = '🔇 Audio perlu internet');
+            };
+            row.append(b);
+          }
+          return row;
+        }));
+        show('learn');
+        window.scrollTo(0, 0);
+      }
+      $('message').textContent = '';
+    } catch (e) {
+      $('message').textContent = 'Gagal memuat ayat. Periksa koneksi internet lalu coba lagi.';
+    }
+    $('read').disabled = false;
+  };
+  $('learn-play').onclick = () => { $('m-sambung').click(); };
+  new MutationObserver(() => { if ($('learn').classList.contains('hidden')) player.pause(); })
+    .observe($('learn'), { attributes: true, attributeFilter: ['class'] });
 }
 </script>
 </body>
