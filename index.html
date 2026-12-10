@@ -59,6 +59,40 @@
   .options button.picked::after { content:'✔'; position:absolute; top:2px; left:8px; font-size:1.1rem; line-height:1.4; color:#6a2fb5; }
   #confirm:disabled { opacity:.45; }
 </style>
+<style>
+  #cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-height:48vh; overflow-y:auto; padding:4px; margin:6px 0 4px; }
+  #cards button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px 6px; background:#fff8e1; border-color:#ffd27a; }
+  #cards .num { width:30px; height:30px; border-radius:50%; background:#6a2fb5; color:#fff; display:grid; place-items:center; font-size:.85rem; }
+  #cards .stars { font-size:.9rem; color:#b8b0a0; }
+  #cards button[aria-pressed="true"] { background:#d9f7e4; border-color:#13783f; box-shadow:0 0 0 3px #13783f; }
+</style>
+<style>
+  #cards { gap:14px; padding:8px; }
+  #cards button { position:relative; padding:14px 6px 10px; border-radius:24px; border-width:4px; box-shadow:0 6px 0 #0002; transition:transform .15s; }
+  #cards button:active { transform:scale(.95); }
+  #cards button:nth-child(5n+1) { background:#ffe0e9; border-color:#ff8fab; }
+  #cards button:nth-child(5n+2) { background:#d9f1ff; border-color:#5ec2f2; }
+  #cards button:nth-child(5n+3) { background:#e6f9d0; border-color:#94cf52; }
+  #cards button:nth-child(5n+4) { background:#fff0bf; border-color:#ffc233; }
+  #cards button:nth-child(5n+5) { background:#eee0ff; border-color:#b085f0; }
+  #cards .icon { font-size:2.6rem; line-height:1.2; }
+  #cards .num { position:absolute; top:6px; left:6px; width:28px; height:28px; }
+  #cards .name { font-size:1.05rem; }
+  #cards .stars { background:#fff; border-radius:20px; padding:0 10px; }
+  #cards button[aria-pressed="true"] { background:#13783f; border-color:#ffd000; color:#fff; box-shadow:0 0 0 4px #13783f; animation:pop .4s; }
+  #cards button[aria-pressed="true"] .stars { color:#777; }
+  #cards button[aria-pressed="true"]::after { content:'✔'; position:absolute; top:6px; right:10px; font-size:1.3rem; }
+  #hello { text-align:center; background:#fff0bf; border-radius:18px; padding:8px; margin:8px 0; font-weight:bold; }
+</style>
+<style>
+  #cards button.hidden { display:none; }
+  #tiers { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0; }
+  #tiers button { padding:8px 2px; font-size:.9rem; }
+  #tiers button[aria-pressed="true"] { background:#6a2fb5; border-color:#6a2fb5; color:#fff; }
+</style>
+<style>
+  #cards .meaning { font-size:.8rem; font-weight:normal; line-height:1.3; }
+</style>
 </head>
 <body>
 <main>
@@ -99,8 +133,15 @@
   <section id="start" class="card hidden">
     <h2 id="mode-title" style="text-align:center;margin-top:0"></h2>
     <p id="total" style="text-align:center;font-weight:bold;margin-top:0"></p>
-    <label for="surah">Pilih surah</label>
-    <select id="surah"></select>
+    <p id="hello">🧒 Ayo, pilih surah kesukaanmu!</p>
+    <select id="surah" class="hidden"></select>
+    <div id="tiers">
+      <button type="button" data-tier="pemula">🐣 Pemula</button>
+      <button type="button" data-tier="menengah">🐥 Menengah</button>
+      <button type="button" data-tier="hebat">🦅 Hebat</button>
+    </div>
+    <p id="empty" class="hidden" style="text-align:center">Belum ada surah di tingkat ini.</p>
+    <div id="cards"></div>
     <div id="level-box">
     <p style="margin-bottom:0"><label for="level">Pilih level</label></p>
     <select id="level"><option value="2">🐣 Mudah (2 pilihan)</option><option value="4">🦁 Biasa (4 pilihan)</option></select>
@@ -524,6 +565,103 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     answered(button, word);
   };
   $('confirm').onclick = () => { if (picked) choose(picked, picked.textContent); };
+}
+</script>
+<script>
+{
+  const select = $('surah'), box = $('cards');
+  // Al-Fatihah dulu, lalu dari An-Nas (surah yang biasanya dihafal lebih dulu)
+  const all = [...select.options];
+  const ordered = [...all.filter(o => o.value === '1'), ...all.filter(o => o.value !== '1').reverse()];
+  const mark = () => [...box.children].forEach(c => c.setAttribute('aria-pressed', c.dataset.id === select.value));
+  const draw = () => {
+    box.replaceChildren(...ordered.map(o => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.dataset.id = o.value;
+      const stars = (o.text.match(/⭐/g) || []).length;
+      const part = (cls, text) => Object.assign(document.createElement('span'), { className: cls, textContent: text });
+      const arti = {
+        1: ['📖', 'Pembukaan'],
+        78: ['📢', 'Berita Besar'],
+        79: ['✨', 'Malaikat Pencabut Nyawa'],
+        80: ['🤝', 'Bermuka Masam'],
+        81: ['🌀', 'Penggulungan'],
+        82: ['💫', 'Terbelah'],
+        83: ['⚖️', 'Orang yang Curang'],
+        84: ['☁️', 'Terbelah'],
+        85: ['🌌', 'Gugusan Bintang'],
+        86: ['🌠', 'Yang Datang di Malam Hari'],
+        87: ['🔝', 'Yang Mahatinggi'],
+        88: ['⏳', 'Hari Pembalasan'],
+        89: ['🌄', 'Fajar'],
+        90: ['🏘️', 'Negeri'],
+        91: ['☀️', 'Matahari'],
+        92: ['🌙', 'Malam'],
+        93: ['🌤️', 'Waktu Duha'],
+        94: ['😊', 'Kelapangan'],
+        95: ['🌳', 'Buah Tin'],
+        96: ['✏️', 'Segumpal Darah'],
+        97: ['🌟', 'Kemuliaan'],
+        98: ['📜', 'Bukti Nyata'],
+        99: ['🌍', 'Guncangan'],
+        100: ['🐎', 'Kuda yang Berlari Kencang'],
+        101: ['⛰️', 'Hari Kiamat'],
+        102: ['💰', 'Bermegah-megahan'],
+        103: ['⌛', 'Masa'],
+        104: ['🤐', 'Pengumpat'],
+        105: ['🐘', 'Gajah'],
+        106: ['🐪', 'Suku Quraisy'],
+        107: ['🥣', 'Barang yang Berguna'],
+        108: ['💧', 'Nikmat yang Banyak'],
+        109: ['🕊️', 'Orang-orang Kafir'],
+        110: ['🤲', 'Pertolongan'],
+        111: ['🔥', 'Gejolak Api'],
+        112: ['☝️', 'Ikhlas'],
+        113: ['🌅', 'Waktu Subuh'],
+        114: ['👨‍👩‍👧‍👦', 'Manusia'],
+      };
+      card.append(
+        part('icon', arti[o.value][0]),
+        part('num', o.value),
+        part('name', o.text.replace(/^\d+\. /, '').replace(/[🏅⭐]/gu, '').trim()),
+        part('meaning', arti[o.value][1]),
+        part('stars', (stars === 3 ? '🏅 ' : '') + '⭐'.repeat(stars) + '☆'.repeat(3 - stars)));
+      card.onclick = () => { select.value = o.value; mark(); };
+      return card;
+    }));
+    mark();
+  };
+  new MutationObserver(() => {
+    if ($('start').classList.contains('hidden')) return;
+    draw();
+    const chosen = box.querySelector('[aria-pressed="true"]');
+    if (chosen) box.scrollTop = chosen.offsetTop - box.offsetTop - 8;
+  }).observe($('start'), { attributes: true, attributeFilter: ['class'] });
+  draw();
+}
+</script>
+<script>
+{
+  const box = $('cards'), buttons = [...$('tiers').children];
+  const tierOf = id => (id === 1 || id >= 93) ? 'pemula' : id >= 87 ? 'menengah' : 'hebat';
+  let tier = tierOf(Number($('surah').value));
+  const apply = () => {
+    buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.tier === tier));
+    [...box.children].forEach(c => c.classList.toggle('hidden', tierOf(Number(c.dataset.id)) !== tier));
+    const shown = [...box.children].filter(c => !c.classList.contains('hidden'));
+    // surah yang dipilih harus selalu terlihat
+    let chosen = shown.find(c => c.dataset.id === $('surah').value);
+    if (!chosen && shown[0]) { shown[0].click(); chosen = shown[0]; }
+    $('play').disabled = $('read').disabled = !shown.length;
+    $('empty').classList.toggle('hidden', shown.length > 0);
+    box.scrollTop = chosen ? chosen.offsetTop - box.offsetTop - 8 : 0;
+  };
+  buttons.forEach(b => b.onclick = () => { tier = b.dataset.tier; apply(); });
+  // kartu digambar ulang setiap layar pilih surah dibuka
+  new MutationObserver(() => { tier = tierOf(Number($('surah').value)); apply(); })
+    .observe(box, { childList: true });
+  apply();
 }
 </script>
 </body>
